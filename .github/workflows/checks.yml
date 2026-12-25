@@ -1,0 +1,30 @@
+name: Model Fit checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Exercise the API and Chrome at two viewport sizes
+        run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 6 --retry-connrefused -fsS http://127.0.0.1:3000/ -o /dev/null
+          npm run smoke
